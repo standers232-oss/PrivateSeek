@@ -1,0 +1,15 @@
+# build outputs
+*.apk
+*.idsig
+*.dex
+*.class
+*.keystore
+*.log
+
+# local tooling
+tools/
+work/
+build/
+classes/
+dexout/
+__pycache__/

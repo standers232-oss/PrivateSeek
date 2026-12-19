@@ -1,0 +1,768 @@
+===========================================================
+PRIVATESEEK — КОНТЕКСТ ПРОЕКТА ДЛЯ ИИ (обновляется по ходу работы)
+Обновлено: 2026-12-20 00:00 (стекло и M3 Expressive во всём интерфейсе, чистый welcome-экран в блюре, анимации меню/карточек/печати промпта, плавное проявление ответа ИИ; APK пересобран)
+===========================================================
+
+===========================================================
+[ОБНОВЛЕНИЕ 19.12.2026 23:58: СТЕКЛО, M3 EXPRESSIVE, АНИМАЦИИ МЕНЮ И ПЕЧАТИ]
+(актуальнее раздела 23:15 ниже; Java-мод + smali-патчи; APK пересобран и подписан)
+- WelcomeDialog.java (переписан): спокойное модальное окно Telegram-канала —
+  размытый backdrop (3-проходный box-blur снимка decor, downsample /11,
+  blur radius 3), затемняющая вуаль, карточка 344×396dp с радиусом 28dp,
+  плоский primary-бейдж с бумажным самолётиком, overline PRIVATESEEK,
+  заголовок «Telegram-канал», плоская тональная пилюля @PrivateSeek_Mode,
+  подзаголовок в 2 строки, плоская primary-кнопка «Подписаться», «Позже», X.
+  Движение только fade + scale 0.965→1 + подъём 12dp, DecelerateInterpolator(1.8),
+  Choreographer работает только 420 мс интро. Без blob/искр/шиммера/градиентов.
+- ThemeEngine.java: добавлены темы «Слива» (plum, тёмная) и «Лёд» (glacier,
+  светлая); хелперы withAlpha/container/onContainer/textColor/mutedColor/
+  faintColor. applyPalette (us3) и buildScheme (d53, 48 ролей) переведены на
+  полупрозрачные «стеклянные» поверхности (dark bg 0xD6 / surface 0xC4 /
+  surfaceHigh 0xD2; light bg 0xE2 / surface 0xCF / surfaceHigh 0xDE) и
+  тональную M3-рампу surfaceContainer* 0xB0–0xE6 (accent-tinted); scrim
+  остаётся непрозрачным. Compose-поверхности (чат, drawer/список чатов,
+  нижняя панель) просвечивают анимированный фон.
+- UiKit.java (новый): SpringInterpolator (SPRING_FAST/SPRING_SOFT),
+  EMPHASIZED, roundRect(), attachPress() (пружинное сжатие), popIn() и
+  AmbientBackdropView — полноэкранный анимированный тональный фон (база +
+  4 медленно дрейфующих радиальных световых поля из цветов темы, ~30 fps,
+  Choreographer, пауза при невидимости окна, кросс-фейд 460 мс при смене темы,
+  уважает ANIMATOR_DURATION_SCALE). В ThemeOverlay.attach вставляется в decor
+  индексом 0 (tag "privateseek.backdrop", MATCH_PARENT, не кликабельный).
+- TypingEditText.java (новый): EditText с анимированной кареткой-свечением
+  (плавное мигание, усиление при вводе, ripple-кружок на каждый символ),
+  пружинным focus-ring поверх скруглённого фона (22dp→24dp) и typewriter-
+  раскрытием текста при первом открытии вкладки «Промпт» (ease-out, 380 мс +
+  7 мс/символ, 520–1500 мс; тач/потеря фокуса/переключение вкладки мгновенно
+  завершают; во время печати watcher не помечает промпт изменённым).
+- ThemeActivity.java (переписан): M3 Expressive — крупный заголовок
+  «Оформление» + подзаголовок «стекло · M3 Expressive», glass-бейдж палитры,
+  кастомный SegmentedTabs с пружинным скользящим индикатором и кросс-фейдом
+  подписей, две панели (Темы / Промпт) в FrameLayout с cross-animation,
+  stagger-вход карточек и секций (ObjectAnimator + пружина), пружинные нажатия,
+  анимированные BackButton/Save/Clear/счётчик/статус «Сохранено/Не сохранено»
+  (pop-смена pill), тональные стеклянные кнопки и поля, footer-пилюля канала,
+  inset-обработка system bars (API 30+ / legacy), выход с fade+scale и
+  overridePendingTransition(ps_activity_in/out с fallback на android.R.anim).
+- ThemeCardView.java (переписан): мини-превью чата в стекле (палитра-точки,
+  пузырь пользователя, строки ответа, glass-поле ввода, имя темы), пружинное
+  выделение (scale-pop, accent-ring, рисующаяся галочка-бейдж), press-spring.
+- ThemeOverlay.java: backdrop в decor; FAB перекрашен в стеклянный
+  primary-tinted surface с бликом, пружинные press/snap (360 мс SPRING_SOFT),
+  pop-in 0.55→1 (460 мс), открытие ThemeActivity с ps_activity_in.
+- native_decoded/res/anim/ps_activity_in.xml и ps_activity_out.xml (новые):
+  fade + scale (0.92→1 overshoot / 1→0.96) + сдвиг 4%p/3%p.
+- patch_smali.py (новые патчи 9b): стриминговый fade текста ИИ —
+  smali/dka.smali const/16 v2, 0x12c→0x1f4 (длительность 300→500 мс),
+  smali/c1a.smali const v11, 0x3eaaaaab→0x3ecccccd (порог слияния 0.33→0.40)
+  — более плавное и заметное «проявление» ответа ИИ.
+- build_native.ps1: в javac добавлены UiKit.java и TypingEditText.java.
+- Сборка 19.12.2026 23:55: build_native.ps1 успешно (javac→d8→apktool→
+  zipalign→apksigner), Privateseek.apk 59 602 826 байт, sha256
+  F7B04A99F36B02F61EC7DBC38A7D54FA8E6C3CFCBB34D7768739AC259217387E,
+  apksigner: v2 true, v3 true, v1 false; classes4.dex 107 896 байт, sha256
+  1A3314B5E6EE71D0822E90A7DFB8CDB2BA51007407C9571E573D947FB0B08D4D;
+  res/anim/ps_activity_in.xml и ps_activity_out.xml внутри APK.
+- Не проверено на устройстве (adb/эмулятор не запускались) — статическая
+  проверка сборки/подписи/dex. Реальный захват-блюр Compose-слоёв не
+  делался (стекло = полупрозрачные палитры + анимированный фон).
+- GitHub standers232-oss/PrivateSeek: репозиторий пуст, push невозможен без
+  токена/SSH-ключа (Permission denied (publickey), нет git-credentials/gh).
+  Подготовлен чистый staging-репозиторий work\github_publish (README,
+  src_theme/privateseek, native_tools, res_overlay, docs/CONTEXT.txt) с
+  локальным коммитом; нужен PAT или авторизованный доступ для push.
+===========================================================
+
+===========================================================
+[ОБНОВЛЕНИЕ 19.12.2026 23:15: СИСТЕМНЫЙ ПРОМПТ, WELCOME-ОКНО, АНИМАЦИИ ИИ]
+(актуальнее раздела 21:51 ниже; изменения только в Java-моде + smali-хуки)
+- PromptStore.java (новый): хранилище системного промпта в SharedPreferences
+  "privateseek": ключ "system_prompt" (лимит 4000, clean() убирает маркеры,
+  trim), ключ "welcome_seen" (однократный показ welcome-окна). setContext(ctx)
+  (вызывается в ThemeOverlay.attach и ThemeActivity.onCreate), resolve(ctx) с
+  fallback через ActivityThread reflection. apply(Object) — хук в начале n04.e:
+  для запросов n12 (чат/retry) и e02 (правка сообщения) читает поле c (prompt)
+  и, если промпт задан, подставляет "<ps_system>\n<текст>\n</ps_system>\n\n<prompt>"
+  (идемпотентно по startsWith("<ps_system>"), Field.setAccessible+set для final
+  поля). sanitizeJson(String) — удаляет блок маркеров (и два следующих \n / \r\n,
+  в т.ч. в JSON-экранировании \\n) из сырого JSON до парсинга; strip(String) —
+  то же для уже декодированных строк. Обработка ошибок — Log.w("privateseek").
+- Снятие промпта из UI (чтобы в истории и в пузыре пользователя не было маркеров):
+  * smali_classes2\eb6.smali b(Lal6;Ljava/lang/String;)Ljava/lang/Object; — в
+    начале p2 = PromptStore.sanitizeJson(p2). Через этот путь идут все именованные
+    SSE-payload'ы, включая "ready" (ix1: request_content/модель/ids), поэтому
+    request_content приходит уже очищенным.
+  * smali\hxa.smali (фрагмент REQUEST, поле c): оба конструктора —
+    synthetic (IILjava/lang/String;Ljava/lang/String;)V (p4) и реальный
+    (Ljava/lang/String;ILjava/lang/String;)V (p3) — прогоняют content через
+    PromptStore.strip(...). hxa — это текст сообщения пользователя в дереве истории.
+  * smali\sxa.smali (THINK, поле c) и smali\kxa.smali (RESPONSE, поле c): то же
+    в обоих конструкторах каждого (synthetic ctor: у sxa
+    (ILjava/lang/String;ILjava/lang/String;Ljava/lang/Float;Ljava/util/List;Ljava/lang/Integer;)V p4,
+    у kxa (ILjava/lang/String;ILjava/lang/String;Ljava/util/List;Ljava/lang/Integer;)V p4;
+    реальные ctor'ы — p3) — страховка от попадания маркеров в сохранённый текст.
+- WelcomeDialog.java (новый): одноразовое окно после свежей установки
+  (проверка PromptStore.isWelcomeSeen + static shownThisProcess; pref welcome_seen
+  ставится до показа). Вызывается из ThemeOverlay.attach после первого layout
+  через decor.postDelayed(..., 260 мс). Перед добавлением снимается размытый
+  фон: decor рисуется в мини-битмап (w/15 × h/15, clamp 24..140 × 24..260),
+  двухпроходное box-размытие radius=2, затем растягивается на весь экран с
+  filterBitmap (fallback — тёмный градиент). WelcomeView (полноэкранный
+  focusable View, BACK закрывает через dispatchKeyEvent): затемняющая вуаль +
+  3 плавающих аврора-блоба (RadialGradient, синий/фиолетовый/бирюзовый) +
+  мерцающие частицы (28 шт., дрейф вверх, «крестики» у ярких); стеклянная
+  карточка (Path.addRoundRect, тёмный градиент, внешнее свечение, тень,
+  бегущий блик по рамке). Внутри: Telegram-бейдж (синий круг с белым
+  бумажным самолётиком, пульсирующие кольца, покачивание/наклон), надпись
+  PRIVATESEEK (letterSpacing), заголовок «Подпишитесь на / Telegram-канал»,
+  пилюля @PrivateSeek_Mode с бегущим блеском, подзаголовок «Обновления, новые
+  функции и новости / мода — первыми в канале.», градиентная кнопка
+  «Подписаться» (блик, стрелка, press-scale, открывает https://t.me/PrivateSeek_Mode
+  через ACTION_VIEW, Toast-fallback, затем закрытие) и «Позже», крестик,
+  тап вне карточки закрывает. Появление — поэлементный stagger (Overshoot/
+  Decelerate по progress от startMs), закрытие — alpha/scale 0.97 + удаление
+  из decor; при выключенных анимациях (ANIMATOR_DURATION_SCALE) — статичный
+  кадр без Choreographer-цикла.
+- AiFx.java (новый): статический трекер состояния ответа ИИ, потокобезопасный
+  (onRequest/onSse из любых потоков постят в main Looper). onRequest(Object) —
+  хук в начале n04.e (все типы запросов, вкл. resume_stream): читает boolean
+  поле e (thinking) у kx1-reflect, базовая фаза THINK (если thinking) иначе
+  WRITE, сбрасывает таймеры, показывает фазу. onSse(name, data) — хук в
+  wza.<init>(String,String) (каждое SSE-событие): для delta-событий (name
+  null/пусто) классифицирует JSON по последнему вхождению токена фрагмента
+  ("THINK" → THINK, "SEARCH"/"TOOL_SEARCH"/"TOOL_FIND"/"READ_LINK" или
+  path со "search" → SEARCH, "RESPONSE"/"TEMPLATE_RESPONSE" → WRITE; "REQUEST"
+  → без смены фазы); "ready" поддерживает активность; "finish" скрывает
+  через 520 мс, "close" — 240 мс, "error" — 900 мс. Watchdog: 9 с без первого
+  SSE (обрыв соединения) и 45 с неактивности. attach(view) синхронизирует фазу
+  после пересоздания Activity; detach(view) вызывается из AiFxView.onDetachedFromWindow.
+- AiFxView.java (новый): полноэкранный некликабельный слой (setClickable(false),
+  не перехватывает тапы), добавляется в decor MainActivity под FabView и над
+  контентом. Рисует: верхний стеклянный чип по центру под статус-баром (высота
+  42dp, тень, свечение, градиентная рамка, бегущее подчёркивание) с иконкой и
+  подписью «Думает» / «Пишет» / «Ищет в интернете» + анимированное троеточие;
+  иконки — THINK: пульсирующее ядро + орбита с 3 точками, WRITE: 5-полосная
+  волна-эквалайзер, SEARCH: радарные кольца + вращающийся спутник. Плавный
+  кроссфейд фазы/акцента (280 мс), свечение по краям экрана (4 градиента) +
+  радиальное пятно сверху, 26 дрейфующих искр (часть с крестиками). Цвета:
+  THINK #58D6FF, WRITE — spec.primary (с коррекцией яркости), SEARCH #4BE0A8,
+  смешение через ThemeEngine.blend. Анимация на Choreographer (только пока
+  active или presence > 0, dt clamp 50 мс), presence 0↔1 (210 мс показ / 320 мс
+  скрытие). При выключенных анимациях — статичный кадр. onDetachedFromWindow
+  останавливает цикл и отцепляет view от AiFx.
+- ThemeActivity.java (расширен): сегментированные вкладки «Темы» | «Промпт»
+  (скруглённые pill-вкладки, выбранная — фон primary + контрастный текст,
+  переключение с fade/translationY панели, авто-скролл). Вкладка «Темы» —
+  прежняя сетка + ссылка на канал. Вкладка «Промпт»: заголовок «Системный
+  промпт», пояснение, многострочный EditText (скруглённый фон, рамка
+  подсвечивается primary при фокусе, hint с примером, LengthFilter 4000),
+  счётчик «n / 4000» + индикатор «Сохранено» / «Не сохранено», кнопки
+  «Сохранить» (primary, scale-анимация индикатора + haptic, скрывает клавиатуру)
+  и «Очистить», примечание о том, что промпт добавляется к новым сообщениям и
+  правкам и не отображается в истории. Автосохранение при переключении вкладки,
+  onPause и выходе; SOFT_INPUT_ADJUST_RESIZE; PromptStore.setContext в onCreate.
+- ThemeOverlay.java: добавлены PromptStore.setContext, создание AiFxView
+  (tag "privateseek.aifx") под fab (decor.addView(fx, indexOfChild(fab), ...)),
+  AiFx.attach(fx), вызов WelcomeDialog.maybeShow(activity) через postDelayed
+  260 мс после первого layout.
+- patch_smali.py (переписан): идемпотентный (пропускает пару, если заменяющий
+  текст уже есть в файле), добавлены хуки: n04.e (PromptStore.apply + AiFx.onRequest),
+  wza.<init>(Ljava/lang/String;Ljava/lang/String;)V → AiFx.onSse,
+  eb6.b → PromptStore.sanitizeJson, hxa/sxa/kxa (synthetic + реальные ctor'ы)
+  → PromptStore.strip. Прежние хуки (LoginFilter, ThemeEngine, ThemeOverlay
+  attach/onResume, манифест) при повторном запуске пропускаются.
+  ВАЖНО: новые вставки в smali (n04.e, wza, eb6.b, hxa/sxa/kxa) стоят до
+  .line 1 / перед return-void, новых регистров не требуют (только p-регистры).
+- build_native.ps1: в javac добавлены PromptStore.java, AiFx.java, AiFxView.java,
+  WelcomeDialog.java (итого 9 файлов).
+- Сборка 23:14: Privateseek.apk == work\privateseek_native.apk, 59 586 295 б,
+  sha256 8EA2A763C4A4DBF8…, apksigner v2+v3 verified, сертификат прежний
+  (50104246…), classes4.dex 84 864 б (sha256 F39D8CA2BBF78C0C…, совпадает с
+  копией внутри APK): AiFx(+4 анонимных), AiFxView, PromptStore, WelcomeDialog
+  (+WelcomeView), ThemeActivity, ThemeOverlay, ThemeEngine, ThemeCardView,
+  LoginFilter; StartupPromo отсутствует. Манифест: ThemeActivity label
+  «Оформление», остальное без изменений (app_name/локаль не тронуты).
+- Runtime-тест НЕ запускался (MuMu не стартовал ранее, adb-устройств нет);
+  проверка статическая: javac/d8/apktool/apksigner, dexdump классов, анализ
+  smali-вставок (n04.e, wza, eb6.b, hxa/sxa/kxa) и путей парсинга ready/ix1.
+
+
+===========================================================
+[ОБНОВЛЕНИЕ 19.12.2026 21:51: РЕДИЗАЙН БЕЗ НЕЙРО-СЛОПА]
+(актуальнее раздела «АКТУАЛЬНОЕ СОСТОЯНИЕ 20:29» ниже; изменения только в Java-моде)
+- УДАЛЕНО: StartupPromo.java и его вызов из ThemeOverlay — стартовый полноэкранный
+  промо-сплэш с самолётиком, прогресс-линией, «Подпишитесь на Telegram-канал» и
+  анимациями полностью убран. В APK класса StartupPromo нет.
+- ThemeOverlay.java (переписан): плавающая кнопка без эмодзи 🎨 — кастомный FabView
+  рисует круг со стеклянной заливкой, тонкой рамкой и иконкой «ползунки» (Canvas);
+  цвета подстраиваются под тёмную/светлую тему; elevation + outline-провайдер для тени.
+  Кнопка перетаскивается, при отпускании примагничивается к ближнему краю (ValueAnimator
+  180 мс), позиция хранится в SharedPreferences "privateseek": fab_side ("L"/"R") и
+  fab_y (доля 0..1, по умолчанию 0.36R). Верх ограничен статус-баром (WindowInsets).
+  Вход: fade + scale 0.82→1 за 220 мс без Overshoot. Тап открывает ThemeActivity (fade).
+  onResume(Activity) по-прежнему вызывает recreate() при смене id темы.
+- ThemeActivity.java (переписан): экран «Оформление» (label в манифесте обновлён).
+  Тёмный/светлый фон и цвета берутся из выбранной темы; системные бары перекрашиваются,
+  иконки баров инвертируются (WindowInsetsController на API 30+, legacy flags на 29);
+  отступы под статус/навбар через OnApplyWindowInsetsListener (edge-to-edge Android 15).
+  Шапка: нарисованная Canvas стрелка «назад» (40dp) + заголовок, подзаголовок
+  «Выберите тему — она применится сразу». Секции «Тёмные» и «Светлые», сетка 2 колонки
+  из ThemeCardView. Тап по карточке сразу сохраняет тему (ThemeEngine.setThemeId) и
+  перекрашивает сам экран; возврат — стрелка/Back (fade). Никакой печатной машинки,
+  россыпи точек-свотчей и пояснений про Material 3. Внизу тихая ссылка
+  «Telegram-канал · @PrivateSeek_Mode» (открывает https://t.me/PrivateSeek_Mode).
+  Неизвестный/устаревший id темы в prefs нормализуется к THEMES[0] при открытии.
+- ThemeCardView.java (новый): карточка-превью темы рисуется на Canvas — мини-чат:
+  пузырь пользователя (spec.primary), две строки ответа, поле ввода (surfaceHigh) с
+  кнопкой отправки (primary), название темы; рамка/кольцо выбранной темы (accent =
+  primary текущей темы) + круглый бейдж с галочкой; press-scale 0.97.
+- ThemeEngine.java: THEMES теперь 8 выверенных тем с русскими названиями:
+  dark_blur «Полночь» (дефолт, прежние цвета), oled «AMOLED», graphite «Графит»
+  (монохром, светлый акцент), forest «Хвоя» (мятный), ocean «Море» (лазурь),
+  rose «Роза» (пыльная роза), paper «Бумага» (светлая тёплая, синий #3B5BDB),
+  mist «Туман» (светлая прохладная, графит #1F2937). Убраны aurora, neon, sakura,
+  sunset, synthwave, m3 (старые id падают в дефолт). blend() и onColor() сделаны public.
+- build_native.ps1: в javac вместо StartupPromo.java добавлен ThemeCardView.java.
+- Сборка 21:51: Privateseek.apk == work\privateseek_native.apk, 59 553 527 б,
+  sha256 15542B657EF7F3EA…, apksigner v2+v3 verified, сертификат прежний (50104246…),
+  classes4.dex 35 792 б (ThemeEngine, LoginFilter, ThemeOverlay+ThemeOverlay$FabView,
+  ThemeActivity+BackButton, ThemeCardView; StartupPromo отсутствует).
+- Runtime-тест НЕ запускался: MuMu не стартовал за 120 с (is_android_started=false),
+  устройства в adb нет. Дизайн сверен по HTML-превью (во временной папке, не в work).
+
+===========================================================
+[АКТУАЛЬНОЕ СОСТОЯНИЕ 19.12.2026: НАТИВНЫЙ МОД privateseek (307)]
+WebView-архитектура из разделов ниже ОТМЕНЕНА пользователем (нужно настоящее
+Compose-приложение DeepSeek, не сайт в WebView). Всё, что ниже до раздела
+«[АРХИВ]», — история; актуальна эта секция.
+
+ГОТОВЫЙ APK:
+- C:\Users\vederl\Desktop\privateseek\Privateseek.apk (59 553 527 б, 19.12.2026 20:29)
+  = копия work\privateseek_native.apk. В work также: privateseek_native_aligned.apk,
+  privateseek_native_unsigned.apk, privateseek_native.apk.idsig.
+- Подпись: apksigner, keystore work\privateseek.keystore (pass/alias/key-pass: privateseek),
+  SHA-256 сертификата 50104246798d22c45b51a63814bdeef50c29e7481ed769536b8d9d2455254827;
+  v2 + v3 verified, v1/v3.1/v4 false; zipalign -p -f 4; resources.arsc STORED.
+- badging: package com.deepseek.chat, versionCode 307, versionName 2.10.3, minSdk 24,
+  targetSdk 36; label privateseek (все локали); launchable com.deepseek.chat.MainActivity;
+  icon mipmap-anydpi-v26/ic_launcher.xml; native-code arm64-v8a + x86 (по 16 .so).
+- Внутри: classes.dex 16 417 596 б (65 394 метода), classes2.dex 2 981 428 б
+  (19 649 методов), classes3.dex 306 380 б (1 604 метода), classes4.dex 31 504 б
+  (266 методов, 17 классов, sha256 116c88414506f421… — наш мод + StartupPromo), 1017 записей.
+  Лимит 65536 методов в classes.dex/classes2.dex соблюдён (было 65394/19649).
+
+БАЗА И ДЕКОД:
+- База: work\downloads\deepseek_2.10.3_307_appteka.apk (standalone-сплит 307 от Appteka,
+  без pairip: android:name="com.deepseek.chat.App"; ориг. dex classes.dex..classes3.dex).
+- В базу добавлены x86-библиотеки (16 .so из config.x86.apk) рядом с родными arm64-v8a —
+  для эмулятора; x86_64 нет.
+- Декод apktool 3.0.3: work\native_decoded (smali, smali_classes2, smali_classes3, res, ...).
+  В apktool.yml в doNotCompress добавлено `- so`.
+- ВАЖНО: work\native_decoded\smali\dbb.smali перенесён в smali_classes2\dbb.smali —
+  в classes.dex исходно 65536 методов (лимит), после smali-патчей не влезал; перенос
+  класса в classes2 решает лимит без изменения кода (кросс-dex ссылки допустимы).
+
+РЕСУРСЫ / БРЕНДИНГ / РУССКИЙ:
+- Иконка из C:\Users\vederl\Downloads\deepseek.ico (белый кит на чёрном) сгенерирована
+  work\make_icons_user.py в work\decoded\res и скопирована в native_decoded\res:
+  mipmap-*/ic_launcher(.webp/_round.webp), drawable-nodpi/ps_ic_fg.webp (432x432),
+  drawable/ps_ic_bg.xml (#FF000000), mipmap-anydpi-v26/ic_launcher(_round).xml
+  (adaptive: background ps_ic_bg, foreground ps_ic_fg, monochrome ps_ic_fg).
+- app_name = privateseek (res/values/strings.xml). Логин-строки переведены на русский
+  в values И values-ru: email_phone_placeholder «Email или телефон»,
+  password_login_button «Войти с паролем», sign_up_button «Регистрация».
+  Остальной UI русифицируется штатной локалью values-ru при русской системной локали.
+
+КОД МОДА (Java 8, work\src_theme\privateseek\*.java -> javac -> d8 --min-api 29 ->
+native_decoded\classes4.dex):
+- ThemeEngine.java:
+  * 10 тем: dark_blur (DEFAULT, тёмная), oled, aurora, neon, sakura, ocean, sunset,
+    synthwave, m3, paper (единственная светлая). Выбор: SharedPreferences "privateseek",
+    ключ "theme". Палитры: bg/surface/surfaceHigh/primary/primaryHover/secondary/tertiary.
+  * forceDark(boolean) -> boolean: возвращает sp.dark (перебивает системную/внутреннюю тему).
+  * applyPalette(Object palette=Lus3) -> Lus3: через reflection читает поля us3
+    a=Lrs3, c=Lu22, d=Lqs3, e=Lfx, g=Lss3 и пишет в них Color (long = ARGB<<32) поля
+    rs3.a..f, fx.a..d, qs3.a..j, ss3.a..h, u22.a..c через Field.setLong (setAccessible,
+    каждый филд в своём try/catch). Кэш IdentityHashMap<Object,String> APPLIED, чтобы
+    не переписывать палитру каждый рекомпоз; при смене темы id отличается -> перекраска.
+  * applyColorScheme(Object d53) -> d53: строит новый Ld53 через
+    getDeclaredConstructor(long x48).newInstance(...) по 48 цветам темы. Порядок
+    параметров сверен по d53.toString(): a..V = primary, onPrimary, primaryContainer,
+    onPrimaryContainer, inversePrimary, secondary…, background(13), surface(15),
+    surfaceVariant(17), surfaceTint(19), inverseSurface(20), error(22), outline(26),
+    scrim(28), surfaceBright(29), surfaceDim(30), surfaceContainer(31)…ContainerLowest(35),
+    primaryFixed(36)…onTertiaryFixedVariant(47). Кэширует cachedScheme по id темы.
+    При ошибке возвращает orig.
+  * currentSpec(): appContext (ставится из ThemeOverlay/ThemeActivity), иначе
+    ActivityThread reflection, иначе dark_blur. Логирование ошибок: Log.w("privateseek", …).
+- LoginFilter.java: filter(List) -> ArrayList. Оставляет кнопки, у которых d37.a ==
+  s37.d (пароль; v37.b -> "navigate_pwd_login") или s37.e (регистрация; v37.d ->
+  "navigate_register"). Остальные (s37.a Google -> v37.e, s37.b sms -> v37.c,
+  s37.c -> v37.f, s37.f WeChat -> v37.g) отбрасываются. При исключении возвращает
+  исходный список (не блокирует вход).
+- StartupPromo.java (новое, 19.12.2026): одноразовый (static shown, раз на процесс)
+  стартовый экран поверх MainActivity при холодном запуске, вызывается из
+  ThemeOverlay.attach после добавления чипа. Оверлей 0xF8070911 на весь DecorView,
+  по центру карточка-стекло (0xF2141926, radius 28dp, рамка 0x664D6BFE, elevation 14dp):
+  круглый градиентный значок с белым бумажным самолётиком (кастомный View PlaneIcon),
+  «PRIVATESEEK», «Подпишитесь на Telegram-канал», подпись, пилюля @PrivateSeek_Mode
+  (тап → Intent.ACTION_VIEW https://t.me/PrivateSeek_Mode, fallback Toast), прогресс-линия
+  2.5 с, «нажмите в любом месте, чтобы пропустить». Анимации: fade оверлея, spring-вход
+  карточки (Overshoot), stagger-появление текстов, press-scale пилюли. Автоскрытие через
+  3 с (fade+remove), тап в любом месте скрывает сразу; защита от isFinishing/isDestroyed.
+- ThemeOverlay.java: attach(Activity) в конце MainActivity.onCreate — добавляет в
+  DecorView плавающую круглую кнопку 🎨 (TextView 44dp, TOP|END, topMargin 96dp,
+  rightMargin 10dp, тёмное стекло 0xE61A2033 + обводка 0xCC4D6BFE, elevation 6dp);
+  перетаскивается пальцем, по тапу (если не двигали) открывает privateseek.ThemeActivity
+  с fade-переходом; анимации: вход alpha 0→0.94 + scale 0.4→1 (Overshoot 380 мс),
+  нажатие scale 0.9→1. onResume(Activity): если ThemeEngine.getThemeId != lastTheme
+  → activity.recreate(). lastTheme инициализируется в attach.
+- ThemeActivity.java: обычная Activity (extends android.app.Activity, только android.*
+  View, без Compose/WebView/AndroidX), тема @android:style/Theme.Material.NoActionBar;
+  прокручиваемый список из 10 карточек (свотчи primary/secondary/tertiary, название,
+  описание, ✓ у выбранной, рамка accent). Анимации: fade+slide заголовка; typewriter
+  подзаголовка с курсором ▍ (2 code point / 16 мс, старт 200 мс, ~1 с; отключается при
+  ANIMATOR_DURATION_SCALE=0); stagger-появление карточек (alpha 0 + translateY 18dp,
+  шаг 32 мс, 240 мс); press-scale карточки 0.975 + overshoot; при выборе — setThemeId,
+  RESULT_OK, scale 1.03 и finish через 140 мс. scroll.setFitsSystemWindows(true).
+  onDestroy снимает все callbacks Handler.
+- Перепроверка 19.12.2026 (статически, по smali):
+  * Семантика палитры сверена с дефолтами uf6.w() (тёмная) и uf6.O() (светлая):
+    rs3.e = основной текст (#FFF8F8F8), rs3.a = приглушённый, qs3.c = фон (#FF0F0F0F),
+    qs3.a/h и qs3.b/j — парные поверхности, qs3.d/f — рамки, qs3.e/i — inset;
+    fx.a/b — акцент/ховер (#FF507BF2/#FF6799FE), fx.c/d — контейнеры;
+    ss3.g/h = 0x29FFFFFF/0x14FFFFFF; u22 = 0x99000000/0x0AFFFFFF/0x1AFFFFFF (тёмная) —
+    маппинг ThemeEngine совпадает.
+  * surfaceDim (индекс 30) теперь blend(surface,bg,0.45), а не чистый bg; drag чипа
+    ограничен пределами decor; currentContext() получил fallback на currentApplication()
+    и declared-поля mBoundApplication/app.
+  * d53 создаётся ещё в e53.d (сборщик схем) и tgb (дефолтные схемы), но в DeepSeekTheme
+    (ugb.a -> nd7.b(Ld53;…)) передаётся именно наш v8 после applyColorScheme; ld7 —
+    ленивый нулевой jd7, к DeepSeekTheme не относится.
+- Smali-хуки (work\native_tools\patch_smali.py; применимы к свежему декоду; в скрипте
+  уже с `;` в check-cast; перенос dbb.smali скрипт НЕ делает — делать вручную):
+  * ugb.smali (DeepSeekTheme, метод a(ZLsic;Ly73;Lx75;II)V):
+      :cond_28 -> invoke-static ThemeEngine->forceDark(Z)Z, move-result v6;
+      :goto_1a -> applyPalette(Object)Object, v0 (check-cast v0, Lus3;);
+      после invoke-direct/range Ld53-><init>(48 J) -> applyColorScheme(Object)Object,
+      v8 (check-cast v8, Ld53;) — v8 затем идёт в Lnd7->b(Ld53;…).
+  * id0.smali: в :cond_2a (после сборки ArrayList кнопок входа) —
+      invoke-static {v2}, LoginFilter->filter(List)ArrayList; move-result-object v2.
+  * MainActivity.smali: перед return-void в onCreate — ThemeOverlay->attach(Activity);
+      в onResume — ThemeOverlay->onResume(Activity).
+- AndroidManifest.xml: добавлена <activity android:exported="false"
+  android:label="privateseek Themes" android:name="privateseek.ThemeActivity"
+  android:theme="@android:style/Theme.Material.NoActionBar"/> перед MainActivity.
+
+СБОРКА (work\native_tools\build_native.ps1 — проверен, собирает и копирует в корень):
+  javac -encoding UTF-8 -source 8 -target 8 -classpath android-36\android.jar \
+    -d src_theme\classes src_theme\privateseek\{ThemeEngine,LoginFilter,ThemeOverlay,ThemeActivity,StartupPromo}.java
+  d8.bat --min-api 29 --lib android.jar --output src_theme\dexout src_theme\classes\privateseek\*.class
+  copy src_theme\dexout\classes.dex native_decoded\classes4.dex
+  java -Xmx4g -jar tools\apktool.jar b native_decoded -o privateseek_native_unsigned.apk
+  zipalign -p -f 4 unsigned aligned
+  apksigner sign --ks privateseek.keystore --ks-pass pass:privateseek --ks-key-alias privateseek
+    --key-pass pass:privateseek --out privateseek_native.apk privateseek_native_aligned.apk
+  copy privateseek_native.apk ..\Privateseek.apk
+  Время: первая полная сборка smali ~98 с, инкрементальная ~5 с. НЕ запускать apktool
+  с --copy-original и т.п. — текущая схема работает. Если apktool ругается на лимит
+  методов/нехватку места в dex — переносить ещё один несвязанный класс из smali в
+  smali_classes2 (как dbb.smali).
+  Точка входа work\build_all.ps1 теперь вызывает native_tools\build_native.ps1;
+  старый WebView-пайплайн переименован в work\build_all_webview_legacy.ps1.
+- Статическая проверка: python work\native_tools\check_build.py (смотрит строки,
+  иконки, dex, arsc/manifest, x86/arm64). Для пересборки после смены только Java
+  достаточно build_native.ps1. apksigner verify --print-certs ..\Privateseek.apk — OK.
+
+НЕ ПРОВЕРЕНО / РИСКИ (runtime-теста НЕ БЫЛО):
+- Пользователь выбрал «Собирай без проверки»; MuMu не запускался, AVD medium_phone
+  оставался offline (нет hypervisor). APK не устанавливался ни на устройство, ни в эмулятор.
+- Reflection на final-полях rs3/qs3/ss3/u22 (Field.setLong + setAccessible) на ART
+  обычно работает для app-классов; если какой-то филд не запишется — он пропускается
+  (per-field try/catch), остальная палитра применится.
+- Семантика полей палитры (что именно фон/поверхность/акцент) и 48 параметров d53
+  восстановлены статически; первые 35 ролей совпадают с Material3 ColorScheme,
+  fixed-роли в хвосте — приближённые. Тёмная тема Paper (light) не проверялась.
+- ThemeActivity и чип не проверялись на реальном экране; на Android 15+ (targetSdk 36,
+  edge-to-edge) чип с topMargin 96dp должен быть ниже статус-бара; ThemeActivity
+  использует fitsSystemWindows.
+- LoginFilter зависит от того, что кнопки в списке — d37 с полем a:Ls37; проверено по
+  smali (d37.a:Ls37, s37.d/e). При ошибке reflection вернётся полный список кнопок.
+- Что НЕ реализовано (честно): настоящий blur/glass за контентом (только палитра и
+  полупрозрачный чип; RenderEffect/Window blur не внедрялись); отдельный typewriter
+  для сообщений ИИ в чате (в DeepSeek уже есть нативный стриминг токенов; typewriter
+  сделан только в подзаголовке ThemeActivity); глобальные настройки производительности
+  для слабых ПК (анимации мода короткие, одноразовые, без бесконечных циклов).
+- Если при запуске что-то падает — смотреть logcat по тегу "privateseek"; при
+  необходимости откатить отдельный хук правкой patch_smali.py/исходников и пересборкой.
+- Старые артефакты WebView (work\decoded, work\assets_src, work\src, Privateseek.apk в
+  корне перезаписан нативным) оставлены только как история.
+
+[АРХИВ: ИСТОРИЯ РАЗРАБОТКИ, НЕ АКТУАЛЬНО]
+[ЗАДАЧА ОТ ПОЛЬЗОВАТЕЛЯ]
+- Разобрать APK: C:\Users\vederl\Desktop\privateseek\Deepseek.apk
+- Модифицировать ТОЛЬКО интерфейс (политику DeepSeek это не нарушает): улучшить дизайн,
+  убрать кнопки входа, которые будут недоступны (Google, Apple, WeChat, Phone +86 и т.п.),
+  сделать красивый интерфейс с анимациями, цветом, кучей кастомизации и темами
+  (M3 Expressive, Blur/Glass и др.). Мод называется "privateseek".
+- Весь контекст писать сюда, чтобы другая ИИ могла продолжить.
+- Навык C:\Users\vederl\Desktop\privateseek\unslop-main изучен: это редактор прозы/анти-«слоп»
+  (SKILL.md + references/*). К моддингу APK напрямую не относится; используем его принципы
+  для текстов интерфейса (без «слопа», коротко и по делу).
+- Пользователь просил говорить, если есть вопросы. Вопросы не блокируют работу.
+
+[ОКРУЖЕНИЕ]
+- Windows, PowerShell, Python 3.12 (C:\Users\vederl\AppData\Local\Programs\Python\Python312).
+  Установлены: androguard 4.1.4, apkInspector, pillow, requests.
+- Java в системе не было — скачан портативный JDK 21:
+  work\tools\jdk21\jdk-21.0.9+10 (java.exe, javac.exe, keytool.exe)
+- Android SDK (скачан вручную, т.к. sdkmanager не качает манифесты):
+  work\tools\sdk\build-tools\36.0.0 (aapt2.exe, d8.bat, zipalign.exe, apksigner.bat)
+  work\tools\sdk\platforms\android-36\android.jar
+  work\tools\sdk\platform-tools\adb.exe
+- apktool 3.0.3: work\tools\apktool.jar
+- uber-apk-signer 1.3.0: work\tools\uber-apk-signer.jar (можно не использовать, есть apksigner)
+- Есть готовый эмулятор в C:\Users\vederl\Desktop\workkk\tools\android-sdk2 (AVD medium_phone,
+  android-36 google_apis_playstore x86_64), но он не стартует: нет аппаратного ускорения
+  (Android Emulator hypervisor driver is not installed). Запуск:
+  emulator.exe -avd medium_phone -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim
+- MuMuPlayer 6.8.15 установлен: C:\Program Files\Netease\MuMuPlayer\nx_main
+  (MuMuManager.exe, adb.exe, MuMuNxMain.exe). Запускался MuMuNxMain.exe --from-shortcut,
+  MuMuNxDevice стартовал, но adb devices пуст (проверить позже; adb из MuMu nx_main).
+  Команды: MuMuManager.exe info -v 0 ; control -v 0 launch ; adb connect 127.0.0.1:16384 (порт уточнить).
+
+[РАЗБОР ИСХОДНОГО APK]
+- Deepseek.apk: 18 128 886 байт, 544 файла.
+- package com.deepseek.chat; label "DeepSeek"; versionName 2.10.3, versionCode 308.
+- minSdk 29, targetSdk 36, compileSdk 37 (!). MainActivity: com.deepseek.chat.MainActivity.
+- UI полностью на Jetpack Compose (Material3, обфусцированные классы в 4 dex: classes.dex 13.4MB,
+  classes2.dex 50KB, classes3.dex 2.6MB, classes4.dex 265KB). XML-разметки экранов нет.
+- В APK НЕТ папки lib/ (это base-сплит: requiredSplitTypes="base__abi,base__density"; в манифесте
+  com.android.vending.splits.required=true). Для установки отдельным APK нужно убрать
+  android:requiredSplitTypes и android:splitTypes из манифеста.
+- Application: android:name="com.pairip.application.Application" (Play License Check, pairip).
+  pairip Application extends com.deepseek.chat.App и в attachBaseContext вызывает
+  Lcom/pairip/licensecheck/LicenseClient;->checkLicense(Landroid/content/Context;)V
+  (LicenseClient в smali_classes2\com\pairip\licensecheck\LicenseClient.smali).
+  При переподписи APK проверку лицензии pairip нужно нейтрализовать (например, заменить
+  android:name на com.deepseek.chat.App или пропатчить checkLicense) — ПРОВЕРИТЬ.
+- Строки (res/values/strings.xml, только en_US, один locale): кнопки логина:
+  google_login_button="Continue with Google", apple (см. strings), wechat_login_button="Continue with WeChat",
+  verification_code_login_button="Continue with Phone", password_login_button="Continue with Password",
+  sign_up_button="Sign up", app_name="DeepSeek".
+- Иконка: adaptive icon (mipmap-anydpi-v26/ic_launcher.xml: @color/ic_launcher_background +
+  @drawable/ic_launcher_foreground, monochrome) + webp в mipmap-*dpi-v4/ic_launcher(.webp/_round.webp).
+- Тема: Theme.DeepSeek (parent Theme.AppCompat.DayNight.NoActionBar).
+- В assets есть fluid_blob шейдеры, vendors.js, jlatexmath, webview_monitor_js_file и пр.
+- Декомпилировано apktool 3.0.3 в work\decoded (AndroidManifest.xml, res, smali..smali_classes4,
+  assets, original, unknown). Лог: work\apktool_decode.log.
+
+[ВЕБ-СТРАНИЦА DEEPSEEK (проверено через встроенный браузер OpenCode)]
+- https://chat.deepseek.com/ за CloudFront + AWS WAF JS challenge (Python requests получает 202
+  с пустым телом; настоящий браузер/WebView проходит челлендж и попадает на /sign_in).
+- Экран входа (глобальный, en): поля "Phone number / email address" (input.ds-input__input),
+  "Password" (input type=password), ссылки "Forgot password?", "Sign up", кнопка "Log in",
+  блок соцкнопок: "Log in with Google", "Login with Apple". Футер: Terms of Use, Privacy Policy,
+  "Contact us", ICP. Плюс блок "One more step before you proceed..." (капча при логине).
+- DOM: body.light/body.dark, .ds-sign-in-form-wrapper, .ds-sign-in-form__main,
+  .ds-auth-form__main-hero, .ds-form-item, .ds-sign-in-form__form-footer,
+  .ds-sign-in-form__social-buttons (соцкнопки Google/Apple),
+  .ds-button.ds-button--primary.ds-button--filled.ds-button--capsule.ds-button--xl,
+  .ds-input (bg #f9fafb, border 1px rgba(0,0,0,.1), radius 28px, height 48px),
+  .ds-auth-footer, .ds-notification-container.
+- Значит: чтобы убрать недоступные кнопки входа — скрывать .ds-sign-in-form__social-buttons
+  + JS-поиск элементов по тексту (Google/Apple/WeChat/Phone/+86). Email/пароль оставляем.
+
+[ВЫБРАННАЯ АРХИТЕКТУРА МОДА]
+Гибрид: оригинальный APK + наш новый launcher Activity на WebView + ассеты с темой/панелью.
+1) Новый launcher: com.privateseek.PrivateseekActivity (Java, компилируется javac против
+   android.jar, dex через d8, добавляется в APK как classes5.dex). В манифесте:
+   MAIN/LAUNCHER только у нашего Activity (у MainActivity лаунчер убрать, deep-link фильтры оставить).
+   Label приложения -> "privateseek", новая иконка, тема Theme.Privateseek.
+2) Activity открывает WebView на https://chat.deepseek.com/ с обычным Chrome-mobile UA (без "wv"),
+   включает JS, DOM storage, cookies (в т.ч. third-party), file chooser для вложений.
+   - onPageStarted/onPageFinished -> evaluateJavascript инъекции из assets/privateseek/boot.js
+     (idempotent, guard window.__PRIVATESEEK__).
+   - SPA-переходы ловятся внутри boot.js (MutationObserver + history hooks).
+   - Ошибка загрузки главного фрейма -> локальная страница assets/privateseek/offline.html
+     с кнопкой "Повторить" (через JS-мост).
+   - JS-мост window.Privateseek: saveState/loadState (SharedPreferences), openNative (запуск
+     оригинальной com.deepseek.chat.MainActivity), reload, vibrate, toast, openUrl, setChrome
+     (цвет статус/навбара + светлые/тёмные иконки), exitApp.
+   - Back: canGoBack -> goBack, иначе двойное нажатие для выхода.
+3) boot.js (ассет, внедряется в страницу chat.deepseek.com):
+   - Инжектит <style id="ps-style"> и DOM панели.
+   - Темы (CSS-переменные + фоны/анимации): Dark Blur (по умолчанию; тёмное стекло, near-black
+     #06080c, тёмно-синие блобы, сдержанный акцент #86aef0), M3 Expressive, Liquid Glass (blur),
+     Aurora, Neon Cyber, Sakura, Ocean, OLED Midnight, Sunset Amber, Paper Mono, Synthwave.
+   - DEFAULTS: v:2, enabled:true, theme:'blur', mode:'dark', radius:18, glass:62, blur:20,
+     glow:false, orb:true (старые состояния v1 один раз мигрируют в Dark Blur).
+   - Тёмный blur по умолчанию: орб — тёмное стекло без радужного conic (conic/пульсация только
+     при включённом «Свечении» glow), блобы приглушены (blobOp 0.34, blur 92px, медленнее),
+     offline.html переделан под тёмное стекло, splash ps_bg=#ff000000.
+   - Плавающая orb-кнопка "Privateseek" -> bottom-sheet "Theme Studio" (рус. UI):
+     выбор темы (карточки), акцент (свотчи + color picker), dark/light/auto, blur slider,
+     radius slider, font scale, скорость анимаций, вкл/выкл анимаций, стиль фона
+     (mesh/aurora/particles/waves/grid/solid), плотность частиц, glow, glass, ширина чата,
+     стиль пузырей, скрытие кнопок входа (Google/Apple/WeChat/Phone), скрытие футера,
+     свой CSS, сброс, "Открыть нативное приложение", "Обновить".
+   - Анимации: canvas-фон (частицы/аврора), spring-открытие панели, ripple, staggered карточки,
+     плавная смена темы, анимация появления сообщений (MutationObserver), pulse у orb,
+     уважает prefers-reduced-motion и переключатель анимаций.
+   - Скрытие недоступных кнопок входа: CSS + JS по тексту/aria-label, постоянно (MutationObserver).
+   - Сохранение настроек: localStorage + Privateseek.saveState (SharedPreferences).
+4) Сборка: apktool b decoded -> build\privateseek-unsigned.apk; добавить classes5.dex;
+   zipalign; apksigner с нашим keystore (work\privateseek.keystore, pass privateseek).
+   Итог: C:\Users\vederl\Desktop\privateseek\Privateseek.apk (+ maybe Privateseek-signed.apk).
+
+[СОСТОЯНИЕ / ЧЕКЛИСТ]
+[x] Изучен навык unslop, разобран APK, извлечены строки (work\strings_*.json), декомпиляция в work\decoded.
+[x] Скачаны JDK 21, build-tools 36.0.0, platform android-36, platform-tools, apktool 3.0.3.
+[x] apktool b работает БЫСТРО (~2с, exit=0), если в decoded нет smali-папок (они вынесены в
+    work\smali_src\smali..smali_classes4). Полная сборка со smali зависает >17 мин — НЕ использовать.
+    Оригинальные dex (classes.dex..classes4.dex) доклеиваются вручную из Deepseek.apk.
+[x] MuMuPlayer запущен и доступен: adb connect 127.0.0.1:16384, Android 15, экран 900x1600.
+[x] Java-ядро: work\src\com\privateseek\PrivateseekActivity.java, PrivateseekBridge.java,
+    PrivateseekApp.java. Компиляция javac+d8 -> work\dex\classes.dex (23KB) -> classes5.dex.
+    Activity: WebView 900x1600, UA Chrome/131 mobile, JS-мост window.Privateseek, file chooser,
+    permission request, insets, offline.html, двойной back, OnBackInvokedCallback (API 33+),
+    onCreateWindow для target=_blank, shouldOverrideUrlLoading только для main frame.
+[x] Web: work\assets_src\privateseek\parts\01..05_*.js -> concat в boot.js (~84KB, node --check OK),
+    offline.html. Проверено в живом браузере на chat.deepseek.com/sign_in (превью-сервер
+    work\preview_server.js на 127.0.0.1:8765, таб встроенного браузера OpenCode).
+    Внешний вид: orb + bottom-sheet «Privateseek Theme Studio» (вкладки Темы/Вид/Эффекты/Вход/Ещё),
+    10 тем, настройки, скрытие соцкнопок (найдено 2 кнопки: Google/Apple → data-ps-hidden=1).
+[x] Иконка: work\make_icons.py (Pillow) -> mipmap-*/ic_launcher(.webp/_round.webp),
+    drawable-nodpi/ps_ic_fg.webp (432x432), drawable/ps_ic_bg.xml, mipmap-anydpi-v26/*.xml.
+    Превью: work\build\icons_preview.png.
+[x] Патчи decoded: AndroidManifest.xml (убран split, application name, PrivateseekActivity
+    MAIN/LAUNCHER, MainActivity без лаунчера, meta-data splits удалены), strings app_name=privateseek,
+    colors ps_bg/ps_accent/ps_accent2, styles Theme.Privateseek.Base + Theme.Privateseek (v31 splash).
+[x] Сборка и подпись: work\build_all.ps1 (boot.js -> javac -> d8 -> apktool b -> pack_final.py).
+    work\pack_final.py: мерж с оригинальными dex + classes5.dex, resources.arsc STORED (иначе
+    install падает с «Targeting R+ requires resources.arsc stored uncompressed»), zipalign -p 4,
+    подпись uber-apk-signer (keystore work\privateseek.keystore, pass/alias privateseek).
+    Итог: C:\Users\vederl\Desktop\privateseek\Privateseek.apk (~9.8MB, v3 signature verified).
+
+[ИКОНКА ПОЛЬЗОВАТЕЛЯ]
+- Пользователь дал свою иконку: C:\Users\vederl\Downloads\deepseek.ico (256x256 ICO, белый кит
+  на чёрном фоне, непрозрачный). work\make_icons_user.py пересобирает из неё:
+  mipmap-*/ic_launcher(.webp/_round.webp) (скруглённый квадрат/круг, чёрный фон),
+  drawable-nodpi/ps_ic_fg.webp (432x432, белый кит alpha, вписан в видимую область 72dp),
+  drawable/ps_ic_bg.xml (сплошной чёрный #FF000000), mipmap-anydpi-v26/*.xml (+monochrome).
+  Превью: work\build\icons_preview.png. Цвет ps_bg = #ff000000 (сплэш/фон окна под иконку).
+
+[КРИТИЧЕСКИЙ ФАКТ: В APK НЕТ НАТИВНЫХ БИБЛИОТЕК]
+- В Deepseek.apk НЕТ папки lib/ и .so-файлов (это base-сплит без ABI-сплита): ни libmmkv.so,
+  ни libc++_shared.so. Оригинальный com.deepseek.chat.App.onCreate вызывает MMKV -> System.loadLibrary
+  -> UnsatisfiedLinkError (dlopen failed: library "libc++_shared.so" not found) -> процесс падает
+  ДО старта любой Activity (в т.ч. оригинальной MainActivity) на любом устройстве.
+- Решение: android:name="com.privateseek.PrivateseekApp" (наш минимальный Application, без MMKV,
+  work\src\com\privateseek\PrivateseekApp.java). Наш WebView-лаунчер от нативных либ не зависит.
+- Следствие: оригинальная com.deepseek.chat.MainActivity, скорее всего, тоже нерабочая (падение
+  при обращении к MMKV/нативным либам) — кнопку «Открыть нативное приложение» надо проверить
+  и, если падает, заменить на понятное сообщение/убрать (не ронять наш процесс!).
+- Pairip больше не используется (android:name заменён), LicenseActivity в манифесте осталась.
+
+[СОСТОЯНИЕ ТЕСТА НА MUMU (актуальное)]
+- Первая установка: install OK, запуск -> чёрный экран, процесс умер: App.onCreate MMKV crash.
+- После замены Application на PrivateseekApp: пользователь установил на телефон -> «при входе
+  просто вылетает». Причина найдена на MuMu (adb 127.0.0.1:16385! порт меняется, смотреть
+  `MuMuManager.exe info -v 0` -> adb_port): java.lang.NullPointerException в
+  PrivateseekActivity.setupWindow: PhoneWindow.getInsetsController() до setContentView()
+  (DecorView ещё null) на Android 15. ИСПРАВЛЕНО: getInsetsController() вынесен в
+  applyBarsAppearance(light), вызывается после setContentView(); в setupWindow только флаги.
+- После фикса: приложение запускается (splash с китом -> WebView). На MuMu (Android 15, WebView
+  110, software GPU, экран 1600x900 landscape) activity Displayed +46s (медленно).
+  Видны анимированный M3-фон и orb-кнопка (см. work\build\ps5.png). boot.js отработал
+  (SharedPreferences privateseek.xml записан). ЖДЁМ/ПРОВЕРЯЕМ: загрузку WAF и страницы входа,
+  панель Theme Studio, скрытие кнопок, темы, back, offline, персистентность, «Нативное приложение».
+- Как перезапускать MuMu: `cd C:\Program Files\Netease\MuMuPlayer\nx_main; .\MuMuNxMain.exe
+  --from-shortcut; .\MuMuManager.exe control -v 0 launch`; ждать is_android_started=true
+  (~30-40с), adb_port из info. adb: `adb connect 127.0.0.1:<adb_port>`. Окно можно свернуть
+  через user32 ShowWindowAsync(SW_MINIMIZE).
+- Хост: 8 ГБ RAM (свободно ~1.8 ГБ) — MuMu с software GPU тормозит: activity отображается
+  ~46с, LMK убивает все процессы («device is not responding»), в т.ч. наше приложение (signal 9,
+  НЕ краш). После теста эмулятор закрыт (Stop-Process MuMuNxMain,MuMuNxDevice,MuMuNxSVC).
+- На MuMu подтверждено: splash с иконкой-китом -> открывается WebView-страница DeepSeek
+  (boot.js инжектится: виден анимированный фон и orb, SharedPreferences privateseek.xml создан).
+  НЕ проверено из-за тормозов эмулятора: форма входа/скрытие кнопок, панель Theme Studio, темы,
+  back, offline, «Нативное приложение». Пользователю отдан пересобранный Privateseek.apk.
+
+[ОТЗЫВ ПОСЛЕ УСТАНОВКИ НА ТЕЛЕФОН И ИСПРАВЛЕНИЯ]
+- Пользователь: (1) «после авторизации ничего нету»; (2) «будто нейро слоп в начале, сделай
+  тёмный блюр».
+- Пересборка после фиксов: Privateseek.apk (9 822 477 байт, 20:49), v3 signature verified,
+  label privateseek, icon mipmap-anydpi-v26/ic_launcher.xml, assets/privateseek/boot.js 88723 б,
+  offline.html 5858 б.
+- Причина (1) найдена: в 02_css.js было `html.ps-on #root { background: transparent !important;
+  position: relative; z-index: 1; }`. Авторизованная главная DeepSeek — это `#root > DIV.cb86951c`
+  с `position:absolute; inset:0; height:100%`. С `position:relative` у #root (у него высота 0,
+  т.к. ребёнок absolute) абсолютный слой схлопывался в 0 высоту → после логина пустой экран
+  (на /sign_in вёрстка не absolute, поэтому вход выглядел нормально). ИСПРАВЛЕНО: у #root оставлен
+  только `background: transparent !important;` (без position/z-index). #ps-bg теперь `z-index:-1`
+  и скрыт без html.ps-on.
+- Причина (2): дефолт был M3 Expressive (яркие фиолетово-розово-бирюзовые блобы) + радужный
+  вертящийся conic-орб + пульсация. ИСПРАВЛЕНО: новая тема Dark Blur первой и по умолчанию,
+  см. выше; тяжёлые анимации приглушены; в Theme Studio на вкладке «Ещё» добавлен переключатель
+  «Темы и стекло» (enabled) для возврата к родному виду DeepSeek; hideScan теперь скрывает
+  кнопки входа ТОЛЬКО на auth-экране (на чате ничего не трогает); добавлена диагностика
+  (страница/ошибка JS) в футере вкладки «Ещё».
+- Отладка без реального аккаунта: work\web\cdp_auth.mjs — headless Chrome + CDP, мок /api/*
+  (users/current и др. отдают fakeUser с полем token), UA Chrome/131 mobile, 390x844.
+  WAF-челлендж ~10-40с (бывает таймаут — харнесс сам перезагружает страницу). Запуск:
+  `cd work\web; node cdp_auth.mjs --boot [--sheet] --shot auth_boot` (скриншоты work\build\auth_boot*.png;
+  --sheet открывает Theme Studio и пишет auth_boot_sheet.png).
+  Проверено на /sign_in: тёмный blur-экран входа (без соцкнопок, поля email/пароль и Log in на месте).
+  ВАЖНО для мока: мокать ВСЕ /api/*, включая client/settings и telemetry — реальный ответ
+  settings?scope=banner вызывал beUnauthenticated (setPersistedCurrentUser(null) + pushState
+  /sign_in) и токен очищался; в fakeUser добавлено поле token. После этого авторизованная
+  главная с --boot держится: href=/, #root>DIV.cb86951c 390x844, «How can I help you?» виден
+  (цвет #e9eef6), textarea на месте, токен цел; скриншот work\build\auth_boot_boot.png —
+  тёмный blur на главной (work\build\auth_boot.png — до инъекции). Проверено с --sheet:
+  Theme Studio открывается поверх чата, выбрана Dark Blur, вкладка «Ещё»: enabled=true,
+  диагностика «Страница: / · оформление включено» (work\build\auth_boot_sheet.png).
+  Примечание: орб открывает панель по pointerup (не click), в харнессе — __PRIVATESEEK__.open().
+
+[ОТЗЫВ №2: НЕ ОТКРЫВАЕТСЯ МЕНЮ + ОПТИМИЗАЦИЯ + АНИМАЦИИ ПЕЧАТИ]
+- Пользователь: «теперь меню не открывается где кастомизировать можно, так же сделай оптимизацию
+  на слабые пк, больше анимации, анимации как ии пишет текст и так далее».
+- ПРИЧИНА «меню не открывается» (воспроизведено в харнессе через Input.dispatchTouchEvent):
+  на тач-тапе орб открывает панель на pointerup (openSheet добавляет ps-open), а следом браузер
+  шлёт compatibility click в ту же точку; к этому моменту поверх орба уже лежит #ps-scrim
+  (z-index 3001 > орб 2999), клик попадает в scrim → closeSheet() → панель мгновенно закрывается.
+  На мыши в харнессе click таргетился в орб (открывалось), поэтому баг был только на телефоне/таче.
+  ИСПРАВЛЕНО: в bindOrb.up() при открытии e.preventDefault()+e.stopPropagation()+releasePointerCapture;
+  в openSheet() ставится sheetOpenedAt, клик по scrim закрывает панель только если с открытия
+  прошло > 450 мс. Проверено харнессом (--tap): после touch-тапа open:true, sheet rect 390x726.
+- ПРОИЗВОДИТЕЛЬНОСТЬ (слабые ПК/эмуляторы/телефоны):
+  * DEFAULTS: perf:'auto', animTyping:true. Вкладка «Эффекты»: сегмент «Производительность»
+    (auto/high/balanced/low = Авто/Максимум/Баланс/Экономия) + переключатель «Печать ИИ».
+  * perfMode() в 03_engine.js: явный S.perf или авто (mqReduce / saveData / hardwareConcurrency<=4
+    или deviceMemory<=2 → low; <=6 или <=3 → balanced; иначе high) + авто-деградация по FPS:
+    schedulePerfProbe() (после readyState=complete и >=3.8с от boot, замер 1.3с; <30 fps → autoLow,
+    apply(false)); при смене настройки perf на auto — повторный замер через 1.5с.
+  * На html классы ps-perf-low/balanced/high. low: блобы и ::before/::after скрыты (остаётся
+    статичный --ps-bg-grad), --ps-blur=0, backdrop-filter:none для #ps-orb/#ps-sheet/#ps-scrim/
+    .ds-auth-form__main-hero/._77cefa5/.fbb737a4/.cc852ac5, фон панели почти непрозрачный (0.985),
+    частицы <=16 шт и 20 fps, без анимации орба; balanced: 2 блоба, blur 54px, --ps-blur<=14px.
+  * Пауза фоновых CSS-анимаций: html.ps-sheet-open (панель открыта) и html.ps-doc-hidden (вкладка
+    скрыта, onVis) → animation-play-state:paused. syncCanvas больше не аллоцирует canvas, если фон
+    не particles. Интервал hideScan 1600→2500 мс, пропуск при doc.hidden.
+- АНИМАЦИИ (новый part 04b_anim.js «chat motion» + CSS + 01_head/04_ui/05_runtime):
+  * Печать ИИ: MutationObserver на body (childList+subtree+characterData), при изменениях внутри
+    .ds-markdown/.ds-think-content контейнер получает ps-stream (мигающий курсор-каретка через
+    ::after у последнего абзаца/заголовка/цитаты/li, цвет accent, keyframes ps-caret); через 700 мс
+    без изменений — ps-stream снимается, ставится ps-done (снимается через 900 мс). Новые блоки
+    (p/li/pre/h1-h6/blockquote/table/hr) внутри markdown получают ps-type-in (fade+slide 7px),
+    новые .ds-markdown и [data-virtual-list-item-key] — ps-msg-in (fade+slide 12px). WeakSet'ы
+    animSeenType/animSeenMsg чтобы не повторять; при появлении .ds-markdown его уже готовые блоки
+    помечаются seen (не анимируются по одному). Гейт: html.ps-typing (animTyping && anim),
+    typingAnimOn() + typingAnimOff при mqReduce. Каретка/анимации отключаются в reduced-motion/noanim.
+  * Отправка сообщения: keydown Enter (без Shift, не composing) в textarea/input/contenteditable
+    или клик по .ds-button внутри .ds-input/._77cefa5 → .ps-send-pulse (ripple box-shadow 0.55с, haptic).
+  * Орб: иконка .ps-orb-in мягко «дышит» (ps-spark 5.5с) в обычном режиме (не glow, не low).
+    Hover-полировка карточек/кнопок/орба (@media hover). Диагностика в «Ещё» показывает
+    «производительность: экономия/баланс/максимум/авто».
+- Харнесс cdp_auth.mjs: добавлены --tap (Input.dispatchTouchEvent по орбу), --typing (фейковый
+  .ds-markdown в body, проверка ps-stream/ps-type-in/каретки/ps-done), --perfcheck (классы,
+  --ps-blur, display блобов, backdrop-filter, фон панели, diag), --perf-low/--perf-bal/--perf-high
+  (пишет privateseek.state.v1 в localStorage ДО инъекции boot.js), --fx (вкладка «Эффекты» + скрин
+  auth_<shot>_fx.png), parse_fix.py для разбора лога. Проверено (fix_out.txt, --perf-low):
+  touch-тап открывает панель; typing: md=ps-stream, p2=ps-type-in, caret 2px accent ps-caret,
+  then md=ps-done; perfcheck: perf=low, blur 0px, blobs none, orb/sheet backdrop none, sheetBg .984.
+  Проверено --perf-high (high_out.txt, скрин auth_high_boot.png): perf=high, блобы block blur 92px,
+  --ps-blur 20px, backdrop орба/панели активны, sheetBg .94; Dark Blur на главной как задумано.
+  В авто-режиме на этой машине/в headless перф-режим = low (мало ядер/памяти) — это ожидаемо.
+  Доп. анимации: ps-settle (затухание последнего блока после ответа), ps-think-pulse на .ds-loading,
+  ps-tab-pop на активной вкладке.
+- Итоговая пересборка: Privateseek.apk (9 826 573 байт, 17.12.2026 21:27), apksigner v3 verified
+  (SHA-256 сертификата 50104246…), label privateseek, launchable com.privateseek.PrivateseekActivity,
+  assets/privateseek/boot.js 104378 б (sha256 95e1ac3758e3b16e…, совпадает с assets_src),
+  offline.html 5858 б. В установленной ранее версии бага с закрытием меню на тач-тапе больше нет.
+
+[НАТИВНАЯ ОБОЛОЧКА (18.12.2026)]
+- Цель: убрать ощущение «сайт внутри приложения». Реализовано в WebView-слое (новый файл
+  work\\assets_src\\privateseek\\parts\\04c_shell.js, стили в 02_css.js, токены в 03_engine.js,
+  хуки в 05_runtime.js, кнопка «Назад» в Java).
+- 04c_shell.js:
+  * #ps-appbar (fixed top 60px, z-index 2147482500): кнопка-гамбургер (data-ab=menu), по центру
+    официальный wordmark DeepSeek (SVG 143x23 из probe3.json, залит var(--ps-accent)), справа
+    кнопка нового чата (data-ab=new, иконка из веб-шапки). Клик по меню: если drawer открыт —
+    закрывает (клик по скрытому .the-header .ds-button:first-child), иначе открывает его же;
+    новый чат — клик по последней .ds-button в .the-header, fallback bridge('loadHome').
+    haptic(6), scale(.88) на :active, появление ps-bar-in, тень/hairline при скролле (ps-scrolled).
+  * Показывается только когда S.enabled!==false, есть .the-header и это не isAuthPage()
+    (html.ps-shell). На /sign_in и при выключенном моде скрыт.
+  * Drawer: html.ps-drawer-open ставится, когда .dc04ec1d имеет ширину >40 (открыт); app bar
+    прячется (opacity 0, translateY(-10px), pointer-events none). Состояние опрашивается
+    setInterval 160 мс (drawer в DOM остаётся смонтированным за экраном), плюс syncShell()
+    в MutationObserver, onNav, apply и после кликов в баре.
+  * Скрытие веб-шапки: html.ps-shell .the-header { visibility:hidden } — spacer 60px остаётся,
+    кнопки React-шапки кликабельны программно.
+  * hideWebChrome(): прячет кнопки/ссылки «Get App», «Получить приложение», «Скачать приложение»,
+    «Установить приложение», «Download app», «下载/立即下载/安装 app» и ссылки на
+    apps.apple.com/play.google.com/deepseek.com/download (data-ps-chrome=1) на ВСЕХ экранах,
+    включая логин; не трогает кнопки вне списка.
+  * dismissCookie(): .cookie_banner-wrap скрыт CSS, JS раз в 1.5 с жмёт
+    .cookie_banner-accept-essential-button (fallback accept-all) — баннер реально закрывается
+    (проверено: cookie=0 на главной и на логине).
+  * animateRoute(): при SPA-навигации (onNav) кратковременный fade/подъём #root > div
+    (ps-route-anim, 0.3с), отключён в low/noanim/reduced-motion.
+  * initNativeInput(): contextmenu/dragstart заблокированы вне input/textarea/contenteditable/
+    .ds-markdown/pre/code.
+- 02_css.js: overscroll-behavior none, touch-action manipulation через WebView, user-select none
+  на chrome (текст в полях и .ds-markdown выделяется), -webkit-touch-callout none, tap-highlight
+  transparent, скроллбары скрыты (включая .ds-scroll-area__*gutter), .ds-button:active scale(.955),
+  drawer .dc04ec1d перекрашен в нативный вид (--ps-drawer-bg/blur, border-right, shadow;
+  .b8812f16 прозрачный; в low blur отключён), cookie/Get App display:none, #ps-appbar в low
+  без backdrop-filter.
+- 03_engine.js: новые токены --ps-bar-bg (rgba(bg, 0.95 low / 0.7 dark / 0.78 light)),
+  --ps-bar-blur (0 в low), --ps-drawer-bg (mix(surf,bg,.5), .985 low / .94), --ps-drawer-blur
+  (0 low / <=14 balanced / >=16 other); apply() вызывает syncShell() / снимает ps-shell при off.
+- 05_runtime.js: buildShell() в init; hideScan() всегда зовёт dismissCookie()+hideWebChrome(),
+  скрытие кнопок входа по-прежнему только на isAuthPage(); onNav -> animateRoute();
+  интервал 2.5 с теперь вызывает hideScan() всегда (не только на логине); guard() пере-цепляет
+  appbar в body; __PRIVATESEEK__.closeDrawer(), .shell() -> {on,drawer,bar,scaled,chromeHidden}.
+- Java PrivateseekActivity.handleBack: сначала закрывает панель Theme Studio (#ps-root.ps-open),
+  затем drawer через window.__PRIVATESEEK__.closeDrawer(), затем обычная логика «Назад».
+- Проверки (cdp_auth.mjs --boot --nativecheck --perf-high --shot native2, лог native2_out.txt):
+  bar rect [0,0,390,60], bg rgba(6,8,12,.7), blur(20px) saturate(1.65), headerVis hidden,
+  chromeHidden=[«Получить приложение»], cookie=0; тап по гамбургеру (30,30) открывает drawer
+  (0..262, класс ps-drawer-open, app bar opacity 0); тап по кнопке сворачивания (240,33)
+  закрывает drawer и возвращает app bar. Скрины: work\\build\\native2_native.png,
+  native2_drawer.png, native2_boot2.png.
+- Логин (cdp_login.mjs — мок users/current => 40003, лог login1_out.txt, скрин login1_boot2.png):
+  cookie-баннер закрыт (rootChildren только DIV.c994dda2), Google/Apple скрыты, app bar
+  отсутствует (html без ps-shell), Dark Blur применён к форме входа.
+- Пересборка 18.12.2026: work\\build_all.ps1 -> Privateseek.apk 9 834 765 байт, apksigner v3
+  verified (v1/v2 false), label privateseek, launchable com.privateseek.PrivateseekActivity,
+  boot.js 128 731 б (sha256 d95206607b026f76…, совпадает с assets_src), offline.html 5858 б,
+  classes5.dex 23 992 б, lib/ отсутствует, resources.arsc STORED.
+- Харнесс: cdp_auth.mjs получил флаг --nativecheck (снимки до/после открытия drawer, тап по
+  кнопке закрытия, скрины *_native/_drawer/_closed/_open); make_login.py делает cdp_login.mjs;
+  make_shell.py генерирует 04c_shell.js из probe3.json (wordmark/иконки).
+
+[ПОЛЕЗНЫЕ КОМАНДЫ]
+JAVA=work\tools\jdk21\jdk-21.0.9+10\bin\java.exe
+JAVAC=work\tools\jdk21\jdk-21.0.9+10\bin\javac.exe
+D8=work\tools\sdk\build-tools\36.0.0\d8.bat
+ANDROID_JAR=work\tools\sdk\platforms\android-36\android.jar
+ZIPALIGN=work\tools\sdk\build-tools\36.0.0\zipalign.exe
+APKSIGNER=work\tools\sdk\build-tools\36.0.0\apksigner.bat
+ADB=work\tools\sdk\platform-tools\adb.exe (или MuMu adb)
+Сборка ресурсов/smali: java -Xmx4g -jar work\tools\apktool.jar b work\decoded -o work\build\unsigned.apk
+Подпись: keytool -genkeypair -keystore work\privateseek.keystore -alias privateseek -keyalg RSA
+  -keysize 2048 -validity 10000 -storepass privateseek -keypass privateseek
+  -dname "CN=Privateseek, O=Privateseek, C=RU"
+  apksigner sign --ks work\privateseek.keystore --ks-pass pass:privateseek --key-pass pass:privateseek
+  --out Privateseek.apk work\build\aligned.apk
+
+[ВАЖНЫЕ ЗАМЕТКИ / РИСКИ]
+- apktool build может ругаться на resource refs (в decode-логе были Unresolved resource reference) —
+  смотреть лог, при необходимости использовать флаги или патчить ресурсы точечно.
+- AndroidManifest: compileSdkVersion=37 — apktool/aapt2 36 может ругаться на атрибуты/ресурсы из 37;
+  проверить сборку; при необходимости понизить compileSdkVersion до 36 в манифесте.
+- WebView + AWS WAF: должен пройти JS-челлендж; проверить на устройстве, иначе fallback.
+- chat.deepseek.com может менять классы — селекторы делаем устойчивыми (ds-*, aria, текст).
+- Оригинальный DeepSeek MainActivity оставляем доступным (кнопка в панели / fallback).
