@@ -23,6 +23,24 @@
 - **Welcome-окно.** Спокойное модальное окно Telegram-канала `@PrivateSeek_Mode` с размытым
   backdrop'ом: плоские поверхности, минимум движения (fade + scale + подъём).
 
+## Установка
+
+1. Скачайте `Privateseek.apk` из раздела [Releases](https://github.com/standers232-oss/PrivateSeek/releases/latest).
+2. Разрешите установку из неизвестных источников и установите APK поверх предыдущей версии
+   (подпись та же, данные сохраняются).
+3. SHA-256 текущей сборки: `F7B04A99F36B02F61EC7DBC38A7D54FA8E6C3CFCBB34D7768739AC259217387E`.
+
+Требования: Android 10+ (minSdk 29), arm64/armv7.
+
+## Публикация
+
+```powershell
+$env:GITHUB_TOKEN = '...'   # или положите токен в work\.gh_token
+powershell -File native_tools\publish.ps1
+```
+
+Скрипт пушит `main` и создаёт/обновляет релиз с APK.
+
 ## Структура
 
 ```

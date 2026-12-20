@@ -66,11 +66,11 @@ PRIVATESEEK — КОНТЕКСТ ПРОЕКТА ДЛЯ ИИ (обновляет�
 - Не проверено на устройстве (adb/эмулятор не запускались) — статическая
   проверка сборки/подписи/dex. Реальный захват-блюр Compose-слоёв не
   делался (стекло = полупрозрачные палитры + анимированный фон).
-- GitHub standers232-oss/PrivateSeek: репозиторий пуст, push невозможен без
-  токена/SSH-ключа (Permission denied (publickey), нет git-credentials/gh).
-  Подготовлен чистый staging-репозиторий work\github_publish (README,
-  src_theme/privateseek, native_tools, res_overlay, docs/CONTEXT.txt) с
-  локальным коммитом; нужен PAT или авторизованный доступ для push.
+- GitHub standers232-oss/PrivateSeek (публичный): исходники опубликованы —
+  README, src_theme/privateseek, native_tools (включая publish.ps1),
+  res_overlay, docs/CONTEXT.txt; релиз с подписанным Privateseek.apk
+  (тег v2.10.3-ps1). Токен хранится только локально в work\.gh_token
+  (в репозиторий не попадает), публикация — native_tools/publish.ps1.
 ===========================================================
 
 ===========================================================
