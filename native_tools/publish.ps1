@@ -1,4 +1,4 @@
-# Publish PrivateSeek sources and the signed APK release to GitHub.
+﻿# Publish PrivateSeek sources and the signed APK release to GitHub.
 # Token: $env:GITHUB_TOKEN or a .gh_token file next to the repo / work dir.
 # Usage: powershell -ExecutionPolicy Bypass -File native_tools\publish.ps1
 param(
@@ -51,11 +51,12 @@ $headers = @{
 if (-not $SkipPush) {
     Write-Output '[1/2] git push'
     $ask = Join-Path $env:TEMP 'ps_askpass.bat'
-    Set-Content -Path $ask -Encoding ascii -Value @'
-@echo off
-echo %1 | findstr /I "Username" >nul
-if %errorlevel%==0 (echo x-access-token) else (echo %PS_ASKPASS_TOKEN%)
-'@
+    $bat = @(
+        '@echo off',
+        'echo %1 | findstr /I "Username" >nul',
+        'if %errorlevel%==0 (echo x-access-token) else (echo %PS_ASKPASS_TOKEN%)'
+    ) -join "`r`n"
+    Set-Content -Path $ask -Encoding ascii -Value $bat
     $env:PS_ASKPASS_TOKEN = $token
     $env:GIT_ASKPASS = $ask
     $env:GIT_TERMINAL_PROMPT = '0'
@@ -78,18 +79,18 @@ if (-not $SkipRelease) {
     }
     if (-not $rel) {
         $sha = (Get-FileHash $Apk -Algorithm SHA256).Hash
-        $notes = @"
-Нативная модификация DeepSeek Chat 2.10.3 (307) от privateseek.
-
-- стекло и M3 Expressive во всём интерфейсе (чат, список чатов, меню);
-- спокойное welcome-окно Telegram-канала в блюре;
-- анимации меню, карточек тем, печати промпта и ответа ИИ;
-- системный промпт с очисткой истории/SSE;
-- 8 тем, включая «Сливу» и «Лёд».
-
-APK: `Privateseek.apk`
-SHA-256: `$sha`
-"@
+        $notes = @(
+            'Нативная модификация DeepSeek Chat 2.10.3 (307) от privateseek.',
+            '',
+            '- стекло и M3 Expressive во всём интерфейсе (чат, список чатов, меню);',
+            '- спокойное welcome-окно Telegram-канала в блюре;',
+            '- анимации меню, карточек тем, печати промпта и ответа ИИ;',
+            '- системный промпт с очисткой истории/SSE;',
+            '- 8 тем, включая «Сливу» и «Лёд».',
+            '',
+            'APK: `Privateseek.apk`',
+            ('SHA-256: `' + $sha + '`')
+        ) -join "`n"
         $payload = @{
             tag_name         = $Tag
             target_commitish = 'main'
